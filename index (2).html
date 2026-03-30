@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Civic Reporter — Report Local Issues</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,700;1,9..144,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #F7F5F0;
+    --surface: #FFFFFF;
+    --surface2: #F0EDE6;
+    --border: rgba(0,0,0,0.08);
+    --border-strong: rgba(0,0,0,0.15);
+    --text: #1A1916;
+    --text-muted: #6B6860;
+    --text-faint: #9C9A95;
+    --accent: #2563EB;
+    --accent-light: #EFF6FF;
+    --accent-dark: #1D4ED8;
+    --success: #059669;
+    --success-light: #ECFDF5;
+    --warning: #D97706;
+    --warning-light: #FFFBEB;
+    --danger: #DC2626;
+    --danger-light: #FEF2F2;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow: 0 4px 16px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04);
+    --shadow-lg: 0 10px 32px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.06);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --radius-full: 9999px;
+    --transition: 0.18s cubic-bezier(0.4,0,0.2,1);
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-body: 'DM Sans', system-ui, sans-serif;
+  }
+  [data-dark="true"] {
+    --bg: #0F0F0E;
+    --surface: #1A1916;
+    --surface2: #242320;
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.16);
+    --text: #F5F3EE;
+    --text-muted: #A09E98;
+    --text-faint: #6B6860;
+    --accent: #3B82F6;
+    --accent-light: #1E3A5F;
+    --success-light: #064E3B;
+    --warning-light: #451A03;
+    --danger-light: #450A0A;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
+    --shadow: 0 4px 16px rgba(0,0,0,0.4);
+    --shadow-lg: 0 10px 32px rgba(0,0,0,0.5);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+    transition: background var(--transition), color var(--transition);
+  }
+  a { color: inherit; text-decoration: none; }
+  button { cursor: pointer; border: none; background: none; font-family: inherit; color: inherit; }
+  input, select, textarea { font-family: inherit; color: var(--text); }
+  img { max-width: 100%; height: auto; }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+
+  /* Navbar */
+  .navbar {
+    position: sticky; top: 0; z-index: 100;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    height: 60px;
+    display: flex; align-items: center;
+    padding: 0 1.5rem;
+    gap: 1rem;
+    transition: background var(--transition), border-color var(--transition);
+  }
+  .navbar-brand {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.25rem;
+    color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+    background: none; border: none; cursor: pointer; padding: 0;
+  }
+  .brand-dot { color: var(--accent); }
+  .navbar-links { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+  .nav-link {
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    font-size: 14px; font-weight: 500;
+    transition: all var(--transition);
+    white-space: nowrap;
+    background: none; border: none; cursor: pointer;
+  }
+  .nav-link:hover { color: var(--text); background: var(--surface2); }
+  .nav-link.active { color: var(--accent); background: var(--accent-light); }
+  .nav-icon-btn {
+    width: 36px; height: 36px;
+    border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted);
+    transition: all var(--transition);
+    position: relative; background: none; border: none; cursor: pointer;
+  }
+  .nav-icon-btn:hover { color: var(--text); background: var(--surface2); }
+  .notif-badge {
+    position: absolute; top: 4px; right: 4px;
+    width: 8px; height: 8px;
+    background: var(--danger); border-radius: 50%;
+    border: 2px solid var(--surface);
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 20px;
+    border-radius: var(--radius-sm);
+    font-size: 14px; font-weight: 600;
+    transition: all var(--transition);
+    white-space: nowrap; font-family: var(--font-body); cursor: pointer;
+    border: none; background: none;
+  }
+  .btn-primary { background: var(--accent); color: #fff !important; }
+  .btn-primary:hover { background: var(--accent-dark); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-outline { background: transparent; border: 1.5px solid var(--border-strong); color: var(--text); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+  .btn-ghost { background: transparent; color: var(--text-muted); }
+  .btn-ghost:hover { background: var(--surface2); color: var(--text); }
+  .btn-success { background: var(--success); color: #fff !important; }
+  .btn-success:hover { opacity: 0.9; }
+  .btn-sm { padding: 5px 12px; font-size: 13px; }
+  .btn-lg { padding: 12px 28px; font-size: 16px; }
+  .btn:disabled { opacity: 0.5; pointer-events: none; }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow var(--transition), border-color var(--transition), transform var(--transition);
+    overflow: hidden;
+  }
+  .card-clickable { cursor: pointer; }
+  .card-clickable:hover { box-shadow: var(--shadow); border-color: var(--border-strong); transform: translateY(-2px); }
+
+  /* Status badges */
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    font-size: 12px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .status-Reported { background: var(--warning-light); color: var(--warning); }
+  .status-In-Progress { background: var(--accent-light); color: var(--accent); }
+  .status-Resolved { background: var(--success-light); color: var(--success); }
+  .status-Pending { background: var(--surface2); color: var(--text-muted); }
+  .cat-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: var(--radius-full);
+    font-size: 12px; font-weight: 500;
+    background: var(--surface2); color: var(--text-muted);
+    border: 1px solid var(--border);
+  }
+
+  /* Forms */
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-label { font-size: 13px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.02em; }
+  .form-input, .form-select, .form-textarea {
+    width: 100%; padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface); color: var(--text);
+    font-size: 15px; font-family: var(--font-body);
+    transition: border-color var(--transition), box-shadow var(--transition);
+    -webkit-appearance: none;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+  }
+  .form-input.error, .form-select.error, .form-textarea.error { border-color: var(--danger); }
+  .form-textarea { resize: vertical; min-height: 100px; }
+  .form-error { font-size: 12px; color: var(--danger); }
+  .form-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%236B6860' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; background-size: 20px; padding-right: 36px;
+  }
+
+  /* Page layouts */
+  .page { min-height: calc(100vh - 60px); padding-bottom: 4rem; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 0 1.5rem; }
+  .section { padding: 3rem 0; }
+
+  /* Hero */
+  .hero {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 5rem 1.5rem 4rem;
+    text-align: center; position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(37,99,235,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-eyebrow {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--accent); background: var(--accent-light);
+    padding: 4px 12px; border-radius: var(--radius-full); margin-bottom: 1.5rem;
+  }
+  .hero-title {
+    font-family: var(--font-display);
+    font-size: clamp(2.2rem, 5vw, 3.8rem);
+    font-weight: 700; line-height: 1.1;
+    color: var(--text); margin-bottom: 1.25rem;
+    max-width: 700px; margin-left: auto; margin-right: auto;
+  }
+  .hero-title em { color: var(--accent); font-style: italic; }
+  .hero-sub { font-size: 1.05rem; color: var(--text-muted); max-width: 520px; margin: 0 auto 2.5rem; line-height: 1.7; }
+  .hero-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  /* Stats row */
+  .stats-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1px; background: var(--border);
+    border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  }
+  .stat-item { padding: 1.5rem; background: var(--surface); text-align: center; }
+  .stat-value { font-family: var(--font-display); font-size: 2rem; font-weight: 700; color: var(--text); }
+  .stat-label { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+
+  /* Issue card */
+  .issue-card { display: flex; flex-direction: column; }
+  .issue-card-img { height: 160px; background: var(--surface2); overflow: hidden; position: relative; }
+  .issue-card-img img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }
+  .card-clickable:hover .issue-card-img img { transform: scale(1.04); }
+  .issue-card-img-ph {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2.5rem; color: var(--text-faint);
+  }
+  .issue-card-body { padding: 1rem; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .issue-card-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .issue-card-title { font-weight: 600; font-size: 15px; line-height: 1.4; }
+  .issue-card-loc { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-faint); }
+  .issue-card-footer { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); }
+  .issue-card-date { font-size: 12px; color: var(--text-faint); }
+  .issue-card-votes { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; color: var(--text-muted); }
+
+  /* Grids */
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.25rem; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; }
+
+  /* Filters */
+  .filters-bar {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1rem 1.25rem;
+    display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.5rem;
+  }
+  .filter-select {
+    padding: 7px 32px 7px 12px; border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface); color: var(--text);
+    font-size: 13px; font-weight: 500; font-family: var(--font-body);
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%236B6860' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center; background-size: 18px;
+    cursor: pointer;
+  }
+  .filter-select:focus { outline: none; border-color: var(--accent); }
+  .search-input {
+    flex: 1; min-width: 160px;
+    padding: 7px 14px; border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface); color: var(--text);
+    font-size: 14px; font-family: var(--font-body);
+  }
+  .search-input:focus { outline: none; border-color: var(--accent); }
+
+  /* Timeline */
+  .timeline { position: relative; padding-left: 1.75rem; }
+  .timeline::before { content: ''; position: absolute; left: 7px; top: 0; bottom: 0; width: 2px; background: var(--border); }
+  .timeline-item { position: relative; padding-bottom: 1.25rem; }
+  .timeline-dot {
+    position: absolute; left: -1.75rem; top: 3px;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--surface2); border: 2px solid var(--border-strong); z-index: 1;
+  }
+  .timeline-dot.tactive { background: var(--accent); border-color: var(--accent); }
+  .timeline-dot.tsuccess { background: var(--success); border-color: var(--success); }
+  .timeline-time { font-size: 12px; color: var(--text-faint); margin-bottom: 2px; }
+  .timeline-label { font-size: 14px; font-weight: 600; }
+  .timeline-desc { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Map */
+  #leaflet-map { width: 100%; height: 480px; border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; }
+  .leaflet-popup-content-wrapper { border-radius: 10px !important; box-shadow: var(--shadow) !important; font-family: var(--font-body) !important; }
+
+  /* Toast */
+  .toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 9999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast {
+    pointer-events: all; padding: 12px 16px; border-radius: var(--radius-sm);
+    background: #1A1916; color: #F5F3EE;
+    font-size: 14px; font-weight: 500;
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: var(--shadow-lg); max-width: 340px;
+    animation: slideIn 0.3s ease;
+  }
+  .toast-success { background: var(--success) !important; color: #fff !important; }
+  .toast-error { background: var(--danger) !important; color: #fff !important; }
+  .toast-info { background: var(--accent) !important; color: #fff !important; }
+  @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    z-index: 500; display: flex; align-items: center; justify-content: center;
+    padding: 1rem; animation: fadeIn 0.2s ease;
+  }
+  .modal {
+    background: var(--surface); border-radius: var(--radius);
+    box-shadow: var(--shadow-lg); max-width: 680px; width: 100%;
+    max-height: 90vh; overflow-y: auto; animation: scaleIn 0.2s ease;
+  }
+  .modal-header {
+    padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+  }
+  .modal-title { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; }
+  .modal-body { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+  .modal-footer { padding: 1rem 1.5rem; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes scaleIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  /* Skeleton */
+  .skeleton {
+    background: linear-gradient(90deg, var(--surface2) 25%, var(--border) 50%, var(--surface2) 75%);
+    background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 6px;
+  }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  /* Notifications */
+  .notif-panel {
+    position: absolute; top: 50px; right: 0; width: 340px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow-lg); overflow: hidden;
+    animation: scaleIn 0.2s ease; transform-origin: top right; z-index: 200;
+  }
+  .notif-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .notif-title { font-size: 14px; font-weight: 600; }
+  .notif-item { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; gap: 12px; transition: background var(--transition); }
+  .notif-item:hover { background: var(--surface2); }
+  .notif-item:last-child { border-bottom: none; }
+  .notif-unread { background: var(--accent-light); }
+  .notif-icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; }
+  .notif-text { font-size: 13px; line-height: 1.5; }
+  .notif-time { font-size: 11px; color: var(--text-faint); margin-top: 2px; }
+
+  /* Admin table */
+  .admin-table { width: 100%; border-collapse: collapse; }
+  .admin-table th { padding: 10px 14px; text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 2px solid var(--border); white-space: nowrap; }
+  .admin-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: middle; }
+  .admin-table tr:hover td { background: var(--surface2); }
+  .table-wrap { overflow-x: auto; }
+
+  /* Section header */
+  .section-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 1.5rem; gap: 1rem; flex-wrap: wrap; }
+  .section-title { font-family: var(--font-display); font-size: 1.75rem; font-weight: 700; }
+  .section-sub { color: var(--text-muted); font-size: 14px; margin-top: 4px; }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed var(--border-strong); border-radius: var(--radius);
+    padding: 2rem; text-align: center; cursor: pointer;
+    transition: all var(--transition); background: var(--surface2);
+  }
+  .upload-zone:hover, .upload-zone.dragging { border-color: var(--accent); background: var(--accent-light); }
+
+  /* Empty state */
+  .empty-state { text-align: center; padding: 4rem 2rem; }
+  .empty-icon { font-size: 3.5rem; margin-bottom: 1rem; opacity: 0.5; }
+  .empty-title { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; margin-bottom: 0.5rem; }
+  .empty-desc { color: var(--text-muted); font-size: 14px; max-width: 320px; margin: 0 auto 1.5rem; }
+
+  /* Page header */
+  .page-header { padding: 2rem 0 1.5rem; border-bottom: 1px solid var(--border); margin-bottom: 2rem; }
+  .page-header-inner { max-width: 1200px; margin: 0 auto; padding: 0 1.5rem; }
+  .page-title { font-family: var(--font-display); font-size: 2rem; font-weight: 700; }
+  .page-sub { color: var(--text-muted); margin-top: 4px; }
+
+  /* Vote button */
+  .vote-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface); color: var(--text);
+    font-size: 14px; font-weight: 600;
+    transition: all var(--transition); cursor: pointer; font-family: var(--font-body);
+  }
+  .vote-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+  .vote-btn.voted { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+
+  /* Mobile nav */
+  .mobile-nav { display: none; }
+  @media (max-width: 768px) {
+    .navbar-links { display: none; }
+    .mobile-nav {
+      display: flex; position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 8px 0 12px; z-index: 100;
+    }
+    .mobile-nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; color: var(--text-muted); font-size: 10px; font-weight: 500; background: none; border: none; cursor: pointer; transition: color var(--transition); }
+    .mobile-nav-item.active { color: var(--accent); }
+    .mobile-nav-icon { font-size: 20px; line-height: 1; }
+    .page { padding-bottom: 6rem; }
+    .hero { padding: 3rem 1rem 2.5rem; }
+  }
+  @keyframes bounce { 0%,100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+  [data-dark="true"] .leaflet-tile { filter: invert(0.9) hue-rotate(180deg); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback, createContext, useContext } = React;
+
+/* ─── DATA ─── */
+const CATEGORIES = [
+  { id:'pothole', label:'Pothole', emoji:'🕳️' },
+  { id:'garbage', label:'Garbage', emoji:'🗑️' },
+  { id:'streetlight', label:'Streetlight', emoji:'💡' },
+  { id:'flooding', label:'Flooding', emoji:'🌊' },
+  { id:'graffiti', label:'Graffiti', emoji:'🎨' },
+  { id:'sidewalk', label:'Sidewalk', emoji:'🚶' },
+  { id:'other', label:'Other', emoji:'📌' },
+];
+const STATUSES = ['Reported','In Progress','Resolved','Pending'];
+const MOCK_ISSUES = [
+  { id:1, title:'Deep pothole on 5th Avenue near the bus stop', category:'pothole', status:'In Progress', location:'5th Avenue, Downtown', lat:28.8673, lng:-76.070, date:'2025-06-10', votes:24, description:'A large pothole has formed near the central bus stop on 5th Avenue. Multiple vehicles have already been damaged. Needs urgent repair before the monsoon season.', img:'https://images.unsplash.com/photo-1584742127345-0dc5d45c3e67?w=600&auto=format&fit=crop&q=60', timeline:[{status:'Reported',date:'Jun 10, 2025',desc:'Issue reported by citizen'},{status:'In Progress',date:'Jun 12, 2025',desc:'Municipal works team assigned to the task'}], reporter:'Ravi Kumar' },
+  { id:2, title:'Overflowing garbage bins at Park Street entrance', category:'garbage', status:'Reported', location:'Park Street, East Side', lat:28.8710, lng:-76.060, date:'2025-06-11', votes:15, description:'Garbage bins near the park entrance have been overflowing for 4 days. Creates health hazards and bad odor for residents and park visitors.', img:'https://images.unsplash.com/photo-1604187351574-c75ca79f5807?w=600&auto=format&fit=crop&q=60', timeline:[{status:'Reported',date:'Jun 11, 2025',desc:'Issue reported by citizen'}], reporter:'Priya Sharma' },
+  { id:3, title:'Street light out for two weeks on Oak Lane', category:'streetlight', status:'Resolved', location:'Oak Lane, Northside', lat:28.8750, lng:-76.055, date:'2025-06-01', votes:31, description:'Three consecutive streetlights on Oak Lane have been non-functional for over two weeks. Road is extremely dark at night creating safety concerns.', img:null, timeline:[{status:'Reported',date:'Jun 1, 2025',desc:'Issue reported'},{status:'In Progress',date:'Jun 3, 2025',desc:'Electricians dispatched to the area'},{status:'Resolved',date:'Jun 8, 2025',desc:'All three lights successfully repaired'}], reporter:'Ananya Iyer' },
+  { id:4, title:'Flooding near Metro Junction underpass', category:'flooding', status:'Pending', location:'Metro Junction, West End', lat:28.8630, lng:-76.080, date:'2025-06-09', votes:42, description:'Severe waterlogging under the metro junction underpass. Water level rises above 2 feet during rains. Commuters are unable to pass through and risk of disease is high.', img:'https://images.unsplash.com/photo-1547683905-f686c993aae5?w=600&auto=format&fit=crop&q=60', timeline:[{status:'Reported',date:'Jun 9, 2025',desc:'Multiple citizen reports received'},{status:'Pending',date:'Jun 10, 2025',desc:'Awaiting drainage department review'}], reporter:'Mohammed Ali' },
+  { id:5, title:'Graffiti on heritage building wall', category:'graffiti', status:'In Progress', location:'Heritage Road, Old Quarter', lat:28.8690, lng:-76.065, date:'2025-06-07', votes:9, description:'Vandalism on the wall of the 19th century colonial building near Heritage Road. Needs heritage-safe cleaning methods to restore.', img:null, timeline:[{status:'Reported',date:'Jun 7, 2025',desc:'Reported by heritage watchdog group'},{status:'In Progress',date:'Jun 9, 2025',desc:'Heritage conservation team engaged for restoration'}], reporter:'Sunita Mehra' },
+  { id:6, title:'Broken sidewalk tiles causing tripping hazard', category:'sidewalk', status:'Reported', location:'Maple Drive, Central', lat:28.8770, lng:-76.070, date:'2025-06-12', votes:18, description:'Broken and uneven sidewalk tiles near the school zone. Multiple elderly citizens and children have tripped here in the past month.', img:'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=600&auto=format&fit=crop&q=60', timeline:[{status:'Reported',date:'Jun 12, 2025',desc:'Reported by local school principal'}], reporter:'Deepak Nair' },
+];
+const MOCK_NOTIFS = [
+  { id:1, text:'Your report "Pothole on 5th Ave" moved to In Progress', time:'2h ago', icon:'🔄', read:false, type:'update' },
+  { id:2, text:'"Street light on Oak Lane" has been Resolved!', time:'1d ago', icon:'✅', read:false, type:'resolved' },
+  { id:3, text:'New comment on your issue "Flooding at Metro Junction"', time:'2d ago', icon:'💬', read:true, type:'comment' },
+  { id:4, text:'12 citizens upvoted your pothole report', time:'3d ago', icon:'👍', read:true, type:'vote' },
+];
+
+/* ─── UTILS ─── */
+const getCat = (id) => CATEGORIES.find(c=>c.id===id) || CATEGORIES[CATEGORIES.length-1];
+const fmtDate = (d) => new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const statusClass = (s) => 'status-badge status-' + s.replace(' ','-');
+
+/* ─── TOAST ─── */
+const ToastCtx = createContext(null);
+function ToastProvider({children}) {
+  const [toasts,setToasts] = useState([]);
+  const add = useCallback((msg,type='default')=>{
+    const id=Date.now();
+    setToasts(p=>[...p,{id,msg,type}]);
+    setTimeout(()=>setToasts(p=>p.filter(t=>t.id!==id)),3000);
+  },[]);
+  return (
+    <ToastCtx.Provider value={add}>
+      {children}
+      <div className="toast-container">
+        {toasts.map(t=>(
+          <div key={t.id} className={`toast${t.type!=='default'?' toast-'+t.type:''}`}>
+            {t.type==='success'&&'✓ '}{t.msg}
+          </div>
+        ))}
+      </div>
+    </ToastCtx.Provider>
+  );
+}
+const useToast = ()=>useContext(ToastCtx);
+
+/* ─── STATUS BADGE ─── */
+function StatusBadge({status}) {
+  return <span className={statusClass(status)}><span className="status-dot"/>{status}</span>;
+}
+
+/* ─── ISSUE CARD ─── */
+function IssueCard({issue,onClick,loading}) {
+  if(loading) return (
+    <div className="card">
+      <div className="skeleton" style={{height:160}}/>
+      <div style={{padding:'1rem',display:'flex',flexDirection:'column',gap:8}}>
+        <div className="skeleton" style={{height:14,width:'60%'}}/>
+        <div className="skeleton" style={{height:20,width:'85%'}}/>
+        <div className="skeleton" style={{height:14,width:'40%'}}/>
+      </div>
+    </div>
+  );
+  const cat=getCat(issue.category);
+  return (
+    <div className="card card-clickable issue-card" onClick={()=>onClick(issue)}>
+      <div className="issue-card-img">
+        {issue.img
+          ? <img src={issue.img} alt={issue.title} loading="lazy"/>
+          : <div className="issue-card-img-ph">{cat.emoji}</div>
+        }
+      </div>
+      <div className="issue-card-body">
+        <div className="issue-card-meta">
+          <StatusBadge status={issue.status}/>
+          <span className="cat-badge">{cat.emoji} {cat.label}</span>
+        </div>
+        <div className="issue-card-title">{issue.title}</div>
+        <div className="issue-card-loc">📍 {issue.location}</div>
+        <div className="issue-card-footer">
+          <span className="issue-card-date">{fmtDate(issue.date)}</span>
+          <span className="issue-card-votes">👍 {issue.votes}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── NAVBAR ─── */
+function Navbar({page,setPage,dark,setDark,notifOpen,setNotifOpen,notifs}) {
+  const unread=notifs.filter(n=>!n.read).length;
+  const ref=useRef(null);
+  useEffect(()=>{
+    const h=(e)=>{if(ref.current&&!ref.current.contains(e.target))setNotifOpen(false);};
+    document.addEventListener('mousedown',h);
+    return()=>document.removeEventListener('mousedown',h);
+  },[]);
+  const items=[
+    {id:'home',label:'Home'},{id:'issues',label:'Issues'},{id:'map',label:'Map View'},
+    {id:'report',label:'+ Report'},{id:'admin',label:'Admin'},
+  ];
+  return (
+    <nav className="navbar">
+      <button className="navbar-brand" onClick={()=>setPage('home')}>
+        🏛️ Civic<span className="brand-dot">.</span>Reporter
+      </button>
+      <div className="navbar-links">
+        {items.map(n=>(
+          <button key={n.id} className={`nav-link${page===n.id?' active':''}`} onClick={()=>setPage(n.id)}>{n.label}</button>
+        ))}
+        <div style={{position:'relative'}} ref={ref}>
+          <button className="nav-icon-btn" onClick={()=>setNotifOpen(v=>!v)}>
+            🔔
+            {unread>0&&<span className="notif-badge"/>}
+          </button>
+          {notifOpen&&<NotifPanel notifs={notifs} onClose={()=>setNotifOpen(false)}/>}
+        </div>
+        <button className="nav-icon-btn" onClick={()=>setDark(v=>!v)} title="Toggle dark mode">
+          {dark?'☀️':'🌙'}
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+/* ─── NOTIFICATIONS ─── */
+function NotifPanel({notifs,onClose}) {
+  return (
+    <div className="notif-panel">
+      <div className="notif-header">
+        <span className="notif-title">Notifications</span>
+        <button className="btn btn-ghost btn-sm" onClick={onClose}>✕ Close</button>
+      </div>
+      {notifs.map(n=>(
+        <div key={n.id} className={`notif-item${!n.read?' notif-unread':''}`}>
+          <div className="notif-icon" style={{background:n.type==='resolved'?'var(--success-light)':n.type==='update'?'var(--accent-light)':'var(--surface2)'}}>{n.icon}</div>
+          <div>
+            <div className="notif-text">{n.text}</div>
+            <div className="notif-time">{n.time}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ─── ISSUE DETAIL MODAL ─── */
+function IssueDetailModal({issue,onClose}) {
+  const toast=useToast();
+  const cat=getCat(issue.category);
+  const [voted,setVoted]=useState(false);
+  const [votes,setVotes]=useState(issue.votes);
+  const handleVote=()=>{
+    const next=!voted;
+    setVoted(next);
+    setVotes(v=>next?v+1:v-1);
+    if(next)toast('Thanks for your upvote!','success');
+  };
+  const steps=['Reported','In Progress','Resolved'];
+  const cur=steps.indexOf(issue.status);
+  return (
+    <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+      <div className="modal">
+        <div className="modal-header">
+          <div>
+            <div className="modal-title">{issue.title}</div>
+            <div style={{display:'flex',gap:8,marginTop:6,flexWrap:'wrap'}}>
+              <StatusBadge status={issue.status}/>
+              <span className="cat-badge">{cat.emoji} {cat.label}</span>
+            </div>
+          </div>
+          <button className="nav-icon-btn" onClick={onClose} style={{flexShrink:0}}>✕</button>
+        </div>
+        <div className="modal-body">
+          {issue.img&&<img src={issue.img} alt={issue.title} style={{width:'100%',height:200,objectFit:'cover',borderRadius:10,border:'1px solid var(--border)'}}/>}
+          
+          <div>
+            <div style={{fontSize:13,fontWeight:700,color:'var(--text-muted)',textTransform:'uppercase',letterSpacing:'0.06em',marginBottom:8}}>Description</div>
+            <p style={{color:'var(--text)',lineHeight:1.7}}>{issue.description}</p>
+          </div>
+
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'0.75rem'}}>
+            {[{l:'Location',v:issue.location},{l:'Reported by',v:issue.reporter},{l:'Date',v:fmtDate(issue.date)},{l:'Upvotes',v:votes}].map(item=>(
+              <div key={item.l} style={{background:'var(--surface2)',borderRadius:8,padding:'10px 12px'}}>
+                <div style={{fontSize:11,color:'var(--text-faint)',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.06em',marginBottom:4}}>{item.l}</div>
+                <div style={{fontSize:15,fontWeight:600}}>{item.v}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Status progress */}
+          <div>
+            <div style={{fontSize:13,fontWeight:700,color:'var(--text-muted)',textTransform:'uppercase',letterSpacing:'0.06em',marginBottom:12}}>Status Progress</div>
+            <div style={{display:'flex',alignItems:'center'}}>
+              {steps.map((s,i)=>(
+                <React.Fragment key={s}>
+                  <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:6}}>
+                    <div style={{width:28,height:28,borderRadius:'50%',border:'2px solid',borderColor:i<=cur?'var(--accent)':'var(--border-strong)',background:i<=cur?'var(--accent)':'var(--surface2)',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontSize:12,fontWeight:700}}>
+                      {i<cur?'✓':i+1}
+                    </div>
+                    <span style={{fontSize:11,fontWeight:600,color:i<=cur?'var(--accent)':'var(--text-faint)',whiteSpace:'nowrap'}}>{s}</span>
+                  </div>
+                  {i<steps.length-1&&<div style={{flex:1,height:2,background:i<cur?'var(--accent)':'var(--border)',marginTop:-18}}/>}
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+
+          {/* Timeline */}
+          <div>
+            <div style={{fontSize:13,fontWeight:700,color:'var(--text-muted)',textTransform:'uppercase',letterSpacing:'0.06em',marginBottom:12}}>Activity Timeline</div>
+            <div className="timeline">
+              {(issue.timeline||[]).map((t,i)=>{
+                const isLast=i===issue.timeline.length-1;
+                const dotClass=isLast?(t.status==='Resolved'?'tsuccess':'tactive'):'';
+                return (
+                  <div key={i} className="timeline-item">
+                    <div className={`timeline-dot${dotClass?' '+dotClass:''}`}/>
+                    <div className="timeline-time">{t.date}</div>
+                    <div className="timeline-label">{t.status}</div>
+                    <div className="timeline-desc">{t.desc}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className={`vote-btn${voted?' voted':''}`} onClick={handleVote}>
+            👍 {voted?'Voted':'Upvote'} · {votes}
+          </button>
+          <button className="btn btn-outline" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── HOME PAGE ─── */
+function HomePage({setPage,issues}) {
+  const trending=[...issues].sort((a,b)=>b.votes-a.votes).slice(0,3);
+  const recent=[...issues].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,3);
+  const [sel,setSel]=useState(null);
+  return (
+    <div className="page">
+      <section className="hero">
+        <div className="hero-eyebrow">✦ Open Civic Platform</div>
+        <h1 className="hero-title">Your city. Your voice.<br/><em>Your issues, resolved.</em></h1>
+        <p className="hero-sub">Civic Reporter helps citizens report, track, and resolve local infrastructure issues — potholes, garbage, streetlights, and more.</p>
+        <div className="hero-cta">
+          <button className="btn btn-primary btn-lg" onClick={()=>setPage('report')}>📍 Report an Issue</button>
+          <button className="btn btn-outline btn-lg" onClick={()=>setPage('map')}>🗺️ View on Map</button>
+        </div>
+      </section>
+
+      <div className="stats-row">
+        {[{v:issues.length,l:'Total Reports'},{v:issues.filter(i=>i.status==='Resolved').length,l:'Resolved'},{v:issues.filter(i=>i.status==='In Progress').length,l:'In Progress'},{v:issues.reduce((s,i)=>s+i.votes,0),l:'Citizen Votes'}].map(s=>(
+          <div key={s.l} className="stat-item">
+            <div className="stat-value">{s.v}</div>
+            <div className="stat-label">{s.l}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* How it works */}
+      <section className="section container">
+        <div className="section-header"><div><h2 className="section-title">How it works</h2><p className="section-sub">Three steps to make your city better</p></div></div>
+        <div className="grid-3">
+          {[
+            {step:'01',title:'Spot the Issue',desc:'See a pothole, garbage pile, or broken light? Open Civic Reporter on any device.',emoji:'👀'},
+            {step:'02',title:'Report in 60 Seconds',desc:'Fill a quick form with photo, auto-detected location, and category.',emoji:'📝'},
+            {step:'03',title:'Track to Resolution',desc:'Get real-time status updates as the municipality addresses your report.',emoji:'📈'},
+          ].map(item=>(
+            <div key={item.step} className="card" style={{padding:'1.5rem'}}>
+              <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:12}}>
+                <span style={{fontSize:26}}>{item.emoji}</span>
+                <span style={{fontFamily:'var(--font-display)',fontSize:32,fontWeight:700,color:'var(--border-strong)'}}>{item.step}</span>
+              </div>
+              <h3 style={{fontWeight:600,marginBottom:6}}>{item.title}</h3>
+              <p style={{color:'var(--text-muted)',fontSize:14,lineHeight:1.6}}>{item.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Trending */}
+      <section className="section" style={{background:'var(--surface)',borderTop:'1px solid var(--border)',borderBottom:'1px solid var(--border)'}}>
+        <div className="container">
+          <div className="section-header">
+            <div><h2 className="section-title">🔥 Trending Issues</h2><p className="section-sub">Most upvoted issues this week</p></div>
+            <button className="btn btn-outline btn-sm" onClick={()=>setPage('issues')}>View all →</button>
+          </div>
+          <div className="grid-3">{trending.map(i=><IssueCard key={i.id} issue={i} onClick={setSel}/>)}</div>
+        </div>
+      </section>
+
+      {/* Recent */}
+      <section className="section container">
+        <div className="section-header">
+          <div><h2 className="section-title">Recently Reported</h2><p className="section-sub">Latest issues from your community</p></div>
+          <button className="btn btn-outline btn-sm" onClick={()=>setPage('issues')}>View all →</button>
+        </div>
+        <div className="grid-3">{recent.map(i=><IssueCard key={i.id} issue={i} onClick={setSel}/>)}</div>
+      </section>
+
+      {/* Categories */}
+      <section className="section" style={{background:'var(--surface)',borderTop:'1px solid var(--border)'}}>
+        <div className="container">
+          <h2 className="section-title" style={{marginBottom:'1.25rem'}}>Browse by Category</h2>
+          <div className="grid-4">
+            {CATEGORIES.map(cat=>{
+              const count=issues.filter(i=>i.category===cat.id).length;
+              return (
+                <button key={cat.id} className="card" style={{padding:'1.25rem',textAlign:'left',cursor:'pointer',background:'var(--surface)',display:'block',width:'100%'}} onClick={()=>setPage('issues')}>
+                  <span style={{fontSize:26,marginBottom:8,display:'block'}}>{cat.emoji}</span>
+                  <div style={{fontWeight:600,marginBottom:4}}>{cat.label}</div>
+                  <div style={{fontSize:13,color:'var(--text-muted)'}}>{count} issue{count!==1?'s':''}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {sel&&<IssueDetailModal issue={sel} onClose={()=>setSel(null)}/>}
+    </div>
+  );
+}
+
+/* ─── ISSUES LIST ─── */
+function IssuesPage({issues}) {
+  const [search,setSearch]=useState('');
+  const [catF,setCatF]=useState('all');
+  const [statF,setStatF]=useState('all');
+  const [sort,setSort]=useState('date');
+  const [loading,setLoading]=useState(true);
+  const [sel,setSel]=useState(null);
+  useEffect(()=>{const t=setTimeout(()=>setLoading(false),700);return()=>clearTimeout(t);},[]);
+  const filtered=issues
+    .filter(i=>(catF==='all'||i.category===catF)&&(statF==='all'||i.status===statF)&&(i.title.toLowerCase().includes(search.toLowerCase())||i.location.toLowerCase().includes(search.toLowerCase())))
+    .sort((a,b)=>sort==='votes'?b.votes-a.votes:new Date(b.date)-new Date(a.date));
+  return (
+    <div className="page">
+      <div className="page-header"><div className="page-header-inner"><h1 className="page-title">All Issues</h1><p className="page-sub">{issues.length} civic issues reported</p></div></div>
+      <div className="container">
+        <div className="filters-bar">
+          <span style={{fontSize:16}}>🔍</span>
+          <input className="search-input" placeholder="Search issues…" value={search} onChange={e=>setSearch(e.target.value)}/>
+          <select className="filter-select" value={catF} onChange={e=>setCatF(e.target.value)}>
+            <option value="all">All Categories</option>
+            {CATEGORIES.map(c=><option key={c.id} value={c.id}>{c.emoji} {c.label}</option>)}
+          </select>
+          <select className="filter-select" value={statF} onChange={e=>setStatF(e.target.value)}>
+            <option value="all">All Statuses</option>
+            {STATUSES.map(s=><option key={s} value={s}>{s}</option>)}
+          </select>
+          <select className="filter-select" value={sort} onChange={e=>setSort(e.target.value)}>
+            <option value="date">Newest First</option>
+            <option value="votes">Most Voted</option>
+          </select>
+        </div>
+        {loading?(
+          <div className="grid-3">{[1,2,3,4,5,6].map(n=><IssueCard key={n} loading/>)}</div>
+        ):filtered.length===0?(
+          <div className="empty-state">
+            <div className="empty-icon">🔍</div>
+            <div className="empty-title">No issues found</div>
+            <p className="empty-desc">Try adjusting your search or filters.</p>
+            <button className="btn btn-outline" onClick={()=>{setSearch('');setCatF('all');setStatF('all');}}>Clear filters</button>
+          </div>
+        ):(
+          <>
+            <div style={{fontSize:13,color:'var(--text-muted)',marginBottom:'1rem'}}>Showing {filtered.length} of {issues.length} issues</div>
+            <div className="grid-3">{filtered.map(i=><IssueCard key={i.id} issue={i} onClick={setSel}/>)}</div>
+          </>
+        )}
+      </div>
+      {sel&&<IssueDetailModal issue={sel} onClose={()=>setSel(null)}/>}
+    </div>
+  );
+}
+
+/* ─── REPORT FORM ─── */
+function ReportPage({setIssues}) {
+  const toast=useToast();
+  const [form,setForm]=useState({title:'',description:'',category:'',location:''});
+  const [errors,setErrors]=useState({});
+  const [geoLoading,setGeoLoading]=useState(false);
+  const [submitting,setSubmitting]=useState(false);
+  const [imgPreview,setImgPreview]=useState(null);
+  const [dragging,setDragging]=useState(false);
+  const [success,setSuccess]=useState(false);
+
+  const handleGeo=()=>{
+    setGeoLoading(true);
+    navigator.geolocation?.getCurrentPosition(
+      (pos)=>{
+        const {latitude:lat,longitude:lng}=pos.coords;
+        setForm(f=>({...f,location:`${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`}));
+        setGeoLoading(false);
+        toast('Location detected!','success');
+      },
+      ()=>{
+        setGeoLoading(false);
+        setForm(f=>({...f,location:'Sector 5, Main Road, Mangaluru'}));
+        toast('Using approximate location','info');
+      }
+    );
+  };
+
+  const validate=()=>{
+    const e={};
+    if(!form.title.trim())e.title='Title is required';
+    if(!form.description.trim())e.description='Description is required';
+    if(!form.category)e.category='Please select a category';
+    if(!form.location.trim())e.location='Location is required';
+    setErrors(e);
+    return Object.keys(e).length===0;
+  };
+
+  const handleSubmit=(e)=>{
+    e.preventDefault();
+    if(!validate())return;
+    setSubmitting(true);
+    setTimeout(()=>{
+      const newIssue={
+        id:Date.now(),...form,
+        status:'Reported',
+        date:new Date().toISOString().split('T')[0],
+        votes:0, img:imgPreview,
+        lat:28.8673+(Math.random()-0.5)*0.02,
+        lng:-76.07+(Math.random()-0.5)*0.02,
+        timeline:[{status:'Reported',date:new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),desc:'Issue reported by citizen'}],
+        reporter:'You',
+      };
+      setIssues(p=>[newIssue,...p]);
+      setSubmitting(false);
+      setSuccess(true);
+      toast('Issue reported successfully!','success');
+    },1400);
+  };
+
+  const handleFile=(file)=>{
+    if(!file)return;
+    const r=new FileReader();
+    r.onload=(e)=>setImgPreview(e.target.result);
+    r.readAsDataURL(file);
+  };
+
+  if(success) return (
+    <div className="page">
+      <div className="container" style={{maxWidth:520,paddingTop:'5rem',textAlign:'center'}}>
+        <div style={{fontSize:'4rem',marginBottom:'1.5rem'}}>✅</div>
+        <h2 style={{fontFamily:'var(--font-display)',fontSize:'2rem',fontWeight:700,marginBottom:'1rem'}}>Issue Reported!</h2>
+        <p style={{color:'var(--text-muted)',marginBottom:'2rem',lineHeight:1.7}}>Thank you! Your issue has been logged and will be reviewed by the municipal team shortly. You can track its progress from the Issues page.</p>
+        <div style={{display:'flex',gap:12,justifyContent:'center'}}>
+          <button className="btn btn-primary" onClick={()=>{setSuccess(false);setForm({title:'',description:'',category:'',location:''});setImgPreview(null);}}>+ Report Another</button>
+          <button className="btn btn-outline" onClick={()=>setSuccess(false)}>Back</button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="page">
+      <div className="page-header"><div className="page-header-inner"><h1 className="page-title">Report an Issue</h1><p className="page-sub">Help improve your city by reporting civic problems</p></div></div>
+      <div className="container" style={{maxWidth:680}}>
+        <form onSubmit={handleSubmit} style={{display:'flex',flexDirection:'column',gap:'1.25rem'}}>
+          <div className="form-group">
+            <label className="form-label">Issue Title *</label>
+            <input className={`form-input${errors.title?' error':''}`} placeholder="e.g. Large pothole on MG Road near bus stop"
+              value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))}/>
+            {errors.title&&<span className="form-error">{errors.title}</span>}
+          </div>
+          <div className="form-group">
+            <label className="form-label">Category *</label>
+            <select className={`form-select${errors.category?' error':''}`} value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))}>
+              <option value="">Select a category…</option>
+              {CATEGORIES.map(c=><option key={c.id} value={c.id}>{c.emoji} {c.label}</option>)}
+            </select>
+            {errors.category&&<span className="form-error">{errors.category}</span>}
+          </div>
+          <div className="form-group">
+            <label className="form-label">Description *</label>
+            <textarea className={`form-textarea${errors.description?' error':''}`}
+              placeholder="Describe the issue in detail — severity, duration, and any relevant information…"
+              value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))}/>
+            {errors.description&&<span className="form-error">{errors.description}</span>}
+          </div>
+          <div className="form-group">
+            <label className="form-label">Location *</label>
+            <div style={{display:'flex',gap:8}}>
+              <input className={`form-input${errors.location?' error':''}`} placeholder="Address or landmark…"
+                value={form.location} onChange={e=>setForm(f=>({...f,location:e.target.value}))}/>
+              <button type="button" className="btn btn-outline" onClick={handleGeo} disabled={geoLoading} style={{whiteSpace:'nowrap',flexShrink:0}}>
+                {geoLoading?'⏳ Detecting…':'📍 Auto-detect'}
+              </button>
+            </div>
+            {errors.location&&<span className="form-error">{errors.location}</span>}
+          </div>
+          <div className="form-group">
+            <label className="form-label">Photo (optional)</label>
+            <div
+              className={`upload-zone${dragging?' dragging':''}`}
+              onClick={()=>document.getElementById('img-up').click()}
+              onDragOver={e=>{e.preventDefault();setDragging(true);}}
+              onDragLeave={()=>setDragging(false)}
+              onDrop={e=>{e.preventDefault();setDragging(false);handleFile(e.dataTransfer.files[0]);}}
+            >
+              {imgPreview
+                ?<img src={imgPreview} alt="Preview" style={{maxHeight:180,borderRadius:8,objectFit:'cover',width:'100%'}}/>
+                :<><div style={{fontSize:'2rem',marginBottom:8}}>📸</div><div style={{fontSize:14,color:'var(--text-muted)'}}><strong style={{color:'var(--accent)'}}>Click to upload</strong> or drag and drop</div><div style={{fontSize:12,color:'var(--text-faint)',marginTop:4}}>PNG, JPG up to 10MB</div></>
+              }
+            </div>
+            <input id="img-up" type="file" accept="image/*" style={{display:'none'}} onChange={e=>handleFile(e.target.files[0])}/>
+            {imgPreview&&<button type="button" className="btn btn-ghost btn-sm" style={{alignSelf:'flex-start'}} onClick={()=>setImgPreview(null)}>✕ Remove photo</button>}
+          </div>
+          <div style={{paddingTop:8}}>
+            <button type="submit" className="btn btn-primary btn-lg" disabled={submitting} style={{width:'100%'}}>
+              {submitting?'⏳ Submitting…':'✓ Submit Report'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* ─── MAP PAGE ─── */
+function MapPage({issues}) {
+  const mapRef=useRef(null);
+  const mapInst=useRef(null);
+  const [sel,setSel]=useState(null);
+
+  useEffect(()=>{
+    if(mapInst.current)return;
+    const L=window.L;
+    if(!L)return;
+    const map=L.map('leaflet-map',{center:[28.8673,-76.07],zoom:13});
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(map);
+    mapInst.current=map;
+    const colors={pothole:'#EF4444',garbage:'#F59E0B',streetlight:'#3B82F6',flooding:'#06B6D4',graffiti:'#8B5CF6',sidewalk:'#10B981',other:'#6B7280'};
+    issues.forEach(issue=>{
+      const color=colors[issue.category]||'#6B7280';
+      const cat=getCat(issue.category);
+      const m=L.circleMarker([issue.lat,issue.lng],{radius:10,fillColor:color,color:'#fff',weight:2,opacity:1,fillOpacity:0.85}).addTo(map);
+      m.bindPopup(`<div style="font-family:'DM Sans',sans-serif;min-width:190px;padding:4px 0"><div style="font-weight:600;margin-bottom:4px;font-size:14px">${issue.title}</div><div style="font-size:12px;color:#6B6860;margin-bottom:6px">${cat.emoji} ${cat.label} · ${issue.location}</div><span style="display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;background:${issue.status==='Resolved'?'#ECFDF5':issue.status==='In Progress'?'#EFF6FF':'#FFFBEB'};color:${issue.status==='Resolved'?'#059669':issue.status==='In Progress'?'#2563EB':'#D97706'}">${issue.status}</span></div>`);
+    });
+  },[]);
+
+  return (
+    <div className="page">
+      <div className="page-header"><div className="page-header-inner"><h1 className="page-title">🗺️ Map View</h1><p className="page-sub">Explore all reported issues on the map</p></div></div>
+      <div className="container">
+        <div style={{display:'flex',gap:12,flexWrap:'wrap',marginBottom:'1rem'}}>
+          {[{cat:'pothole',color:'#EF4444'},{cat:'garbage',color:'#F59E0B'},{cat:'streetlight',color:'#3B82F6'},{cat:'flooding',color:'#06B6D4'},{cat:'graffiti',color:'#8B5CF6'},{cat:'sidewalk',color:'#10B981'}].map(({cat,color})=>{
+            const info=getCat(cat);
+            return <div key={cat} style={{display:'flex',alignItems:'center',gap:6,fontSize:13,color:'var(--text-muted)'}}>
+              <span style={{width:10,height:10,borderRadius:'50%',background:color,display:'inline-block',border:'2px solid white',boxShadow:'0 0 0 1px rgba(0,0,0,0.1)'}}/>
+              {info.emoji} {info.label}
+            </div>;
+          })}
+        </div>
+        <div id="leaflet-map" ref={mapRef}/>
+        <div style={{marginTop:'1.5rem',display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))',gap:'0.75rem'}}>
+          {issues.map(issue=>{
+            const cat=getCat(issue.category);
+            return (
+              <div key={issue.id} className="card card-clickable" style={{padding:'0.875rem',display:'flex',gap:10,alignItems:'center'}} onClick={()=>setSel(issue)}>
+                <span style={{fontSize:20,flexShrink:0}}>{cat.emoji}</span>
+                <div style={{minWidth:0}}>
+                  <div style={{fontSize:13,fontWeight:600,lineHeight:1.3,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{issue.title}</div>
+                  <StatusBadge status={issue.status}/>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {sel&&<IssueDetailModal issue={sel} onClose={()=>setSel(null)}/>}
+    </div>
+  );
+}
+
+/* ─── ADMIN DASHBOARD ─── */
+function AdminPage({issues,setIssues}) {
+  const toast=useToast();
+  const [filter,setFilter]=useState('all');
+  const [editId,setEditId]=useState(null);
+  const [newStatus,setNewStatus]=useState('');
+
+  const updateStatus=(id,status)=>{
+    setIssues(prev=>prev.map(i=>i.id===id?{...i,status,timeline:[...(i.timeline||[]),{status,date:new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),desc:`Status updated to ${status} by admin`}]}:i));
+    setEditId(null);
+    toast(`Issue updated to "${status}"!`,'success');
+  };
+
+  const displayed=issues.filter(i=>filter==='all'||i.status===filter);
+  const statusCount=(s)=>issues.filter(i=>i.status===s).length;
+
+  return (
+    <div className="page">
+      <div className="page-header"><div className="page-header-inner"><h1 className="page-title">🛡️ Admin Dashboard</h1><p className="page-sub">Manage and update civic issue reports</p></div></div>
+      <div className="container">
+        <div className="grid-4" style={{marginBottom:'2rem'}}>
+          {[{l:'Total',c:issues.length,bg:'var(--surface2)',col:'var(--text)'},{l:'Reported',c:statusCount('Reported'),bg:'var(--warning-light)',col:'var(--warning)'},{l:'In Progress',c:statusCount('In Progress'),bg:'var(--accent-light)',col:'var(--accent)'},{l:'Resolved',c:statusCount('Resolved'),bg:'var(--success-light)',col:'var(--success)'}].map(s=>(
+            <div key={s.l} style={{background:s.bg,borderRadius:'var(--radius)',padding:'1.25rem',cursor:'pointer',border:'1px solid var(--border)'}} onClick={()=>setFilter(s.l==='Total'?'all':s.l)}>
+              <div style={{fontSize:'2.25rem',fontFamily:'var(--font-display)',fontWeight:700,color:s.col}}>{s.c}</div>
+              <div style={{fontSize:13,color:'var(--text-muted)',marginTop:4}}>{s.l} Issues</div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{display:'flex',gap:8,marginBottom:'1.25rem',flexWrap:'wrap'}}>
+          {['all',...STATUSES].map(s=>(
+            <button key={s} className={`btn btn-sm${filter===s?' btn-primary':' btn-outline'}`} onClick={()=>setFilter(s)}>
+              {s==='all'?'All Issues':s}
+            </button>
+          ))}
+        </div>
+
+        <div className="card">
+          <div className="table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr><th>ID</th><th>Title</th><th>Category</th><th>Location</th><th>Date</th><th>Status</th><th>Votes</th><th>Actions</th></tr>
+              </thead>
+              <tbody>
+                {displayed.map(issue=>{
+                  const cat=getCat(issue.category);
+                  return (
+                    <tr key={issue.id}>
+                      <td style={{color:'var(--text-faint)',fontFamily:'monospace',fontSize:12}}>#{String(issue.id).slice(-4)}</td>
+                      <td>
+                        <div style={{fontWeight:500,maxWidth:210,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{issue.title}</div>
+                        <div style={{fontSize:12,color:'var(--text-faint)'}}>{issue.reporter}</div>
+                      </td>
+                      <td><span className="cat-badge">{cat.emoji} {cat.label}</span></td>
+                      <td style={{color:'var(--text-muted)',fontSize:13,maxWidth:140,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{issue.location}</td>
+                      <td style={{color:'var(--text-muted)',fontSize:13,whiteSpace:'nowrap'}}>{fmtDate(issue.date)}</td>
+                      <td>
+                        {editId===issue.id
+                          ?<select className="filter-select" value={newStatus} onChange={e=>setNewStatus(e.target.value)} style={{fontSize:13,padding:'4px 28px 4px 8px'}}>
+                            {STATUSES.map(s=><option key={s} value={s}>{s}</option>)}
+                          </select>
+                          :<StatusBadge status={issue.status}/>
+                        }
+                      </td>
+                      <td style={{fontWeight:600}}>{issue.votes}</td>
+                      <td>
+                        {editId===issue.id
+                          ?<div style={{display:'flex',gap:6}}>
+                            <button className="btn btn-success btn-sm" onClick={()=>updateStatus(issue.id,newStatus)}>✓ Save</button>
+                            <button className="btn btn-ghost btn-sm" onClick={()=>setEditId(null)}>✕</button>
+                          </div>
+                          :<div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+                            <button className="btn btn-outline btn-sm" onClick={()=>{setEditId(issue.id);setNewStatus(issue.status);}}>✎ Edit</button>
+                            {issue.status!=='Resolved'&&<button className="btn btn-success btn-sm" onClick={()=>updateStatus(issue.id,'Resolved')}>✓ Resolve</button>}
+                          </div>
+                        }
+                      </td>
+                    </tr>
+                  );
+                })}
+                {displayed.length===0&&(
+                  <tr><td colSpan={8}>
+                    <div className="empty-state" style={{padding:'2rem'}}>
+                      <div className="empty-icon">📭</div>
+                      <div className="empty-title">No issues in this category</div>
+                    </div>
+                  </td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── MOBILE NAV ─── */
+function MobileNav({page,setPage}) {
+  const items=[
+    {id:'home',l:'Home',icon:'🏠'},{id:'issues',l:'Issues',icon:'📋'},
+    {id:'report',l:'Report',icon:'➕'},{id:'map',l:'Map',icon:'🗺️'},{id:'admin',l:'Admin',icon:'🛡️'},
+  ];
+  return (
+    <nav className="mobile-nav">
+      {items.map(item=>(
+        <button key={item.id} className={`mobile-nav-item${page===item.id?' active':''}`} onClick={()=>setPage(item.id)}>
+          <span className="mobile-nav-icon">{item.icon}</span>
+          <span>{item.l}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/* ─── APP ROOT ─── */
+function App() {
+  const [page,setPage]=useState('home');
+  const [dark,setDark]=useState(false);
+  const [issues,setIssues]=useState(MOCK_ISSUES);
+  const [notifOpen,setNotifOpen]=useState(false);
+  const [notifs]=useState(MOCK_NOTIFS);
+
+  useEffect(()=>{
+    document.documentElement.setAttribute('data-dark',String(dark));
+  },[dark]);
+
+  const renderPage=()=>{
+    switch(page){
+      case 'home': return <HomePage setPage={setPage} issues={issues}/>;
+      case 'issues': return <IssuesPage issues={issues}/>;
+      case 'report': return <ReportPage setIssues={setIssues}/>;
+      case 'map': return <MapPage issues={issues}/>;
+      case 'admin': return <AdminPage issues={issues} setIssues={setIssues}/>;
+      default: return <HomePage setPage={setPage} issues={issues}/>;
+    }
+  };
+
+  return (
+    <ToastProvider>
+      <Navbar page={page} setPage={setPage} dark={dark} setDark={setDark} notifOpen={notifOpen} setNotifOpen={setNotifOpen} notifs={notifs}/>
+      {renderPage()}
+      <MobileNav page={page} setPage={setPage}/>
+    </ToastProvider>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
